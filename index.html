@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Neon Dodge</title>
+  <style>
+    body { margin: 0; background: #080b14; overflow: hidden; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+
+    let width, height, score = 0, gameOver = false;
+    const keys = {};
+    const obstacles = [];
+
+    const player = { x: 0, y: 0, radius: 16, speed: 300 };
+
+    function resize() {
+      width = canvas.width = innerWidth;
+      height = canvas.height = innerHeight;
+      player.x = width / 2;
+      player.y = height * 0.75;
+    }
+
+    function spawnObstacle() {
+      obstacles.push({
+        x: Math.random() * width,
+        y: -30,
+        radius: 12 + Math.random() * 22,
+        speed: 150 + Math.random() * 220 + score * 2
+      });
+    }
+
+    function reset() {
+      score = 0;
+      obstacles.length = 0;
+      gameOver = false;
+      player.x = width / 2;
+      player.y = height * 0.75;
+    }
+
+    function update(delta) {
+      if (gameOver) return;
+
+      if (keys.ArrowLeft || keys.a) player.x -= player.speed * delta;
+      if (keys.ArrowRight || keys.d) player.x += player.speed * delta;
+      if (keys.ArrowUp || keys.w) player.y -= player.speed * delta;
+      if (keys.ArrowDown || keys.s) player.y += player.speed * delta;
+
+      player.x = Math.max(player.radius, Math.min(width - player.radius, player.x));
+      player.y = Math.max(player.radius, Math.min(height - player.radius, player.y));
+
+      for (const obstacle of obstacles) {
+        obstacle.y += obstacle.speed * delta;
+
+        const dx = obstacle.x - player.x;
+        const dy = obstacle.y - player.y;
+        const distance = Math.hypot(dx, dy);
+
+        if (distance < obstacle.radius + player.radius) gameOver = true;
+      }
+
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        if (obstacles[i].y > height + 50) obstacles.splice(i, 1);
+      }
+
+      score += delta * 10;
+    }
+
+    function draw() {
+      ctx.fillStyle = "#080b14";
+      ctx.fillRect(0, 0, width, height);
+
+      ctx.strokeStyle = "#182038";
+      ctx.lineWidth = 1;
+      for (let y = 0; y < height; y += 40) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+        ctx.stroke();
+      }
+
+      ctx.beginPath();
+      ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+      ctx.fillStyle = "#55ddff";
+      ctx.shadowColor = "#55ddff";
+      ctx.shadowBlur = 18;
+      ctx.fill();
+
+      ctx.shadowBlur = 0;
+      for (const obstacle of obstacles) {
+        ctx.beginPath();
+        ctx.arc(obstacle.x, obstacle.y, obstacle.radius, 0, Math.PI * 2);
+        ctx.fillStyle = "#ff416c";
+        ctx.shadowColor = "#ff416c";
+        ctx.shadowBlur = 12;
+        ctx.fill();
+      }
+
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 24px sans-serif";
+      ctx.fillText(`Score: ${Math.floor(score)}`, 20, 40);
+
+      if (gameOver) {
+        ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
+        ctx.fillRect(0, 0, width, height);
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 48px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("GAME OVER", width / 2, height / 2);
+
+        ctx.font = "24px sans-serif";
+        ctx.fillText("Press Enter to restart", width / 2, height / 2 + 50);
+        ctx.textAlign = "left";
+      }
+    }
+
+    let previousTime = performance.now();
+    let spawnTimer = 0;
+
+    function loop(time) {
+      const delta = Math.min((time - previousTime) / 1000, 0.033);
+      previousTime = time;
+
+      spawnTimer -= delta;
+      if (spawnTimer <= 0 && !gameOver) {
+        spawnObstacle();
+        spawnTimer = Math.max(0.18, 0.7 - score / 500);
+      }
+
+      update(delta);
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    addEventListener("resize", resize);
+    addEventListener("keydown", event => {
+      keys[event.key] = true;
+      if (event.key === "Enter" && gameOver) reset();
+    });
+    addEventListener("keyup", event => { keys[event.key] = false; });
+
+    resize();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
